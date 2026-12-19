@@ -1,59 +1,90 @@
-"""
-Plot bidang-s untuk H(s) = k_t / (s^2 + c s + k_t), k_t = 1.
-Pole ditandai x; H(s) tidak memiliki zero.
-Garis abu-abu = lintasan pole saat c naik dari 0 ke 6.
-"""
-
 import numpy as np
-import matplotlib
-matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-kt = 1.0
-c_crit = 2 * np.sqrt(kt)
+m = 2.10e-5
+k = 10.20
+c_nom = 0.0204
 
-# Lintasan pole terhadap c
-c1 = np.linspace(0, c_crit, 300)            # pole kompleks (c < 2 sqrt(kt))
-ur, ui = -c1 / 2, np.sqrt(kt - c1**2 / 4)
-c2 = np.linspace(c_crit, 6, 300)            # pole real (c >= 2 sqrt(kt))
-r1 = (-c2 + np.sqrt(c2**2 - 4 * kt)) / 2
-r2 = (-c2 - np.sqrt(c2**2 - 4 * kt)) / 2
+w0 = np.sqrt(k / m)
+zeta_nom = c_nom / (2 * np.sqrt(k * m))
 
-fig, ax = plt.subplots(figsize=(8, 4.8))
-ax.axvspan(-4.5, 0, color="#2ca02c", alpha=0.07)
-ax.text(-4.35, 1.17, "Setengah bidang kiri (stabil)", color="#1b6b1b", fontsize=9)
-ax.text(0.06, 1.17, "tidak stabil", color="#a02020", fontsize=9)
-ax.axvline(0, color="k", lw=1.6, ls="--")
-ax.axhline(0, color="0.5", lw=0.8)
+pole_styles = [
+    (0.49, r"$\zeta = 0.49$ ($s_{1,2} = -341.5 \pm j607.5$)", "#d62728"),
+    (zeta_nom, r"$\zeta = 0.70$ ($s_{1,2} = -485.7 \pm j499.8$)", "#1f77b4"),
+    (0.89, r"$\zeta = 0.89$ ($s_{1,2} = -620.3 \pm j317.8$)", "#2ca02c"),
+]
 
-ax.plot(ur, ui, color="0.6", lw=1.3)
-ax.plot(ur, -ui, color="0.6", lw=1.3)
-ax.plot(r1, np.zeros_like(r1), color="0.6", lw=1.3)
-ax.plot(r2, np.zeros_like(r2), color="0.6", lw=1.3)
 
-cases = [(0.5, "#1f77b4"), (2.0, "#2ca02c"), (4.0, "#d62728")]
-for c, col in cases:
-    p = np.roots([1, c, kt])
-    ax.plot(p.real, p.imag, "x", ms=11, mew=2.6, color=col,
-            label="c = " + (f"{c:g}").replace(".", ","))
+print(f"omega_0 = {w0:.2f} rad/s | zeta_nom = {zeta_nom:.5f}")
+for z, _, _ in pole_styles:
+    re_v = -z * w0
+    im_v = w0 * np.sqrt(1 - z**2)
+    print(f"Teoretis zeta={z:.2f} -> s_1,2 = {re_v:.2f} ± j{im_v:.2f} rad/s")
 
-def note(x, y, txt, dx=8, dy=8, col="k"):
-    ax.annotate(txt, (x, y), textcoords="offset points", xytext=(dx, dy),
-                fontsize=8.5, color=col)
+w0_fem = 2 * np.pi * 115.32
+for z in (0.47, 0.85):
+    re_f = -z * w0_fem
+    im_f = w0_fem * np.sqrt(1 - z**2)
+    print(f"FEM      zeta={z:.2f} -> s_1,2 = {re_f:.2f} ± j{im_f:.2f} rad/s")
 
-note(-0.25, 0.968, "−0,25 + j0,968", -92, 6, "#1f77b4")
-note(-0.25, -0.968, "−0,25 − j0,968", -92, -14, "#1f77b4")
-note(-1.0, 0.0, "−1 (ganda)", -10, 10, "#2ca02c")
-note(-0.268, 0.0, "−0,268", -26, -17, "#d62728")
-note(-3.732, 0.0, "−3,732", -18, 10, "#d62728")
+plt.rcParams.update({
+    "font.family": "DejaVu Sans",
+    "font.size": 8.9,
+    "axes.titlesize": 9.8,
+    "axes.labelsize": 8.9,
+    "legend.fontsize": 7.4,
+})
 
-ax.set_xlim(-4.5, 0.9)
-ax.set_ylim(-1.35, 1.35)
-ax.set_xlabel("Re(s)")
-ax.set_ylabel("Im(s)")
-ax.set_title("Letak pole H(s) = k_t / (s² + cs + k_t) untuk k_t = 1 (tidak ada zero)")
-ax.legend(loc="lower left", fontsize=9)
-ax.grid(alpha=0.25)
-fig.tight_layout()
-fig.savefig("pole_zero_plot.png", dpi=200)
-print("sudah tersimpan")
+fig, ax = plt.subplots(figsize=(6.0, 3.7))
+
+ax.axvspan(-820, 0, color="#eef7ee", alpha=0.55, zorder=0)
+ax.axvspan(0, 290, color="#fdeeee", alpha=0.55, zorder=0)
+
+ax.axhline(0, color="black", linewidth=0.9, zorder=1)
+ax.axvline(0, color="black", linewidth=1.2, linestyle="--", zorder=1)
+
+theta = np.linspace(np.pi / 2, 3 * np.pi / 2, 400)
+ax.plot(
+    w0 * np.cos(theta),
+    w0 * np.sin(theta),
+    color="gray",
+    linestyle=":",
+    linewidth=1.3,
+    label=r"Locus $\omega_0 = 696.93\ \mathrm{rad/s}$",
+    zorder=2,
+)
+
+for z, lbl, col in pole_styles:
+    re_v = -z * w0
+    im_v = w0 * np.sqrt(1 - z**2)
+    ax.scatter(
+        [re_v, re_v],
+        [im_v, -im_v],
+        marker="x",
+        s=82,
+        linewidths=2.2,
+        color=col,
+        label=lbl,
+        zorder=4,
+    )
+
+ax.text(-785, 715, "OLHP (Stable)", fontsize=8.6, color="#1b5e20", fontweight="bold")
+ax.text(20, 715, "ORHP (Unstable)", fontsize=8.6, color="#b71c1c", fontweight="bold")
+
+ax.set_xlim(-820, 290)
+ax.set_ylim(-800, 820)
+ax.set_xlabel(r"Real Axis $\mathrm{Re}(s)$ ($\mathrm{s}^{-1}$)")
+ax.set_ylabel(r"Imaginary Axis $\mathrm{Im}(s)$ ($\mathrm{rad/s}$)")
+ax.set_title(r"$s$-Plane Pole Locations of MEMS Accelerometer")
+ax.grid(True, linestyle=":", alpha=0.6, zorder=1)
+ax.legend(
+    loc="upper center",
+    bbox_to_anchor=(0.5, -0.19),
+    ncol=2,
+    framealpha=0.95,
+    fontsize=7.3,
+)
+
+plt.tight_layout()
+plt.savefig("fig_iv1_splane_poles.png", dpi=300, bbox_inches="tight")
+plt.show()
